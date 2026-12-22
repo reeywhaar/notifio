@@ -198,12 +198,13 @@ whoever ran it; the server has no way to know a message left through it.
 ### `client`, behind a proxy
 
 Behind caddy the peer address is caddy's — `172.19.0.3` and friends — which is no use in a log.
-notifio reads `X-Forwarded-For`, then `X-Real-IP`, to get the caller's own.
+notifio reads the last entry of `X-Forwarded-For`, the one caddy wrote, to get the caller's own.
+It never reads `X-Real-IP`: caddy doesn't set it and passes on whatever the caller sent.
 
-**Those headers are believed only when the machine that handed us the request is itself on the
+**That header is believed only when the machine that handed us the request is itself on the
 loopback or a private network.** That is where a reverse proxy in a compose file sits, and it is
 not where the internet is. Run notifio with a port published straight to a public address and
-the headers are ignored entirely, so nobody can write their own address into your log.
+the header is ignored entirely, so nobody can write their own address into your log.
 
 **Of `X-Forwarded-For`, the rightmost entry wins.** That is the address the nearest proxy
 actually observed; everything to its left was supplied by the caller and may be invented. Taking

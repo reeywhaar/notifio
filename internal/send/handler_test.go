@@ -545,10 +545,12 @@ func TestClientIP(t *testing.T) {
 		{"public peer, header ignored", "203.0.113.9:5000", "1.2.3.4", "", "203.0.113.9"},
 		{"public peer, real-ip ignored", "203.0.113.9:5000", "", "1.2.3.4", "203.0.113.9"},
 
-		{"x-real-ip when there is no xff", "172.19.0.3:5000", "", "203.0.113.9", "203.0.113.9"},
+		// caddy doesn't set X-Real-IP and passes on the caller's, so it is the caller talking.
+		{"x-real-ip is not read, even from a proxy", "172.19.0.3:5000", "", "203.0.113.9", "172.19.0.3"},
 		{"xff wins over real-ip", "172.19.0.3:5000", "203.0.113.9", "198.51.100.1", "203.0.113.9"},
 
 		{"garbage falls back to the peer", "172.19.0.3:5000", "not-an-ip", "", "172.19.0.3"},
+		{"garbage last does not reach the caller's entry", "172.19.0.3:5000", "1.2.3.4, not-an-ip", "", "172.19.0.3"},
 		{"empty header falls back to the peer", "172.19.0.3:5000", "", "", "172.19.0.3"},
 		{"ipv6 proxy", "[::1]:5000", "2001:db8::1", "", "2001:db8::1"},
 		{"ipv6 caller", "172.19.0.3:5000", "2001:db8::1", "", "2001:db8::1"},

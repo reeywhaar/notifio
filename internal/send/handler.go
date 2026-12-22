@@ -297,8 +297,11 @@ func redactTo(typ string, to []string) string {
 //
 // A forwarded header is believed only when the machine that handed us the request is itself on
 // the loopback or a private network — that is where a reverse proxy in a compose file sits, and
-// it is not where the internet is. Exposed directly, the headers are ignored and the peer's own
+// it is not where the internet is. Exposed directly, the header is ignored and the peer's own
 // address is used, so nobody can write their own address into somebody's log.
+//
+// X-Real-IP is never read: caddy doesn't set it and passes on whatever the caller sent, so
+// believing it would let anybody name their own address.
 func clientIP(r *http.Request) string {
 	peer := peerIP(r)
 	addr, err := netip.ParseAddr(peer)
@@ -308,19 +311,11 @@ func clientIP(r *http.Request) string {
 
 	// The rightmost entry is the address the nearest proxy actually observed. Anything to the
 	// left of it was supplied by the caller and may be invented; taking the leftmost is the
-	// usual mistake, and it is the spoofable one.
-	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-		parts := strings.Split(xff, ",")
-		for i := len(parts) - 1; i >= 0; i-- {
-			if a, err := netip.ParseAddr(strings.TrimSpace(parts[i])); err == nil {
-				return a.String()
-			}
-		}
-	}
-	if xr := strings.TrimSpace(r.Header.Get("X-Real-IP")); xr != "" {
-		if a, err := netip.ParseAddr(xr); err == nil {
-			return a.String()
-		}
+	// usual mistake, and it is the spoofable one. A rightmost entry that won't parse falls back
+	// to the peer rather than to the entry before it, which is the caller's.
+	hops := strings.Split(strings.Join(r.Header.Values("X-Forwarded-For"), ","), ",")
+	if a, err := netip.ParseAddr(strings.TrimSpace(hops[len(hops)-1])); err == nil {
+		return a.String()
 	}
 	return peer
 }
